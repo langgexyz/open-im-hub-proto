@@ -19,32 +19,20 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	HubService_Activate_FullMethodName    = "/hub.v1.HubService/Activate"
-	HubService_Heartbeat_FullMethodName   = "/hub.v1.HubService/Heartbeat"
-	HubService_SignSession_FullMethodName = "/hub.v1.HubService/SignSession"
-	HubService_PushNotify_FullMethodName  = "/hub.v1.HubService/PushNotify"
+	HubService_Heartbeat_FullMethodName         = "/hub.v1.HubService/Heartbeat"
+	HubService_SignSession_FullMethodName       = "/hub.v1.HubService/SignSession"
+	HubService_PushNotify_FullMethodName        = "/hub.v1.HubService/PushNotify"
+	HubService_UpdateNodeProfile_FullMethodName = "/hub.v1.HubService/UpdateNodeProfile"
 )
 
 // HubServiceClient is the client API for HubService service.
 //
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
-//
-// HubService 是 open-im-hub-server 对节点暴露的 gRPC 服务。
-// 所有 RPC（Activate 除外）需在 metadata 中携带节点请求签名：
-//
-//	x-node-public-key  节点以太坊地址
-//	x-node-timestamp   Unix 秒级时间戳（字符串）
-//	x-node-sig         签名 hex，签名内容：keccak256("POST\x00/<path>\x00keccak256(body)\x00<timestamp>")
 type HubServiceClient interface {
-	// Activate 节点注册激活（一次性，用激活码鉴权，无需节点签名）
-	// metadata: x-activation-code
-	Activate(ctx context.Context, in *ActivateRequest, opts ...grpc.CallOption) (*ActivateResponse, error)
-	// Heartbeat 节点心跳保活，告知 hub 节点在线状态
 	Heartbeat(ctx context.Context, in *HeartbeatRequest, opts ...grpc.CallOption) (*HeartbeatResponse, error)
-	// SignSession 为用户签发 session_sig，同时验证 user_credential
 	SignSession(ctx context.Context, in *SignSessionRequest, opts ...grpc.CallOption) (*SignSessionResponse, error)
-	// PushNotify 转发离线推送（APNs/FCM）
 	PushNotify(ctx context.Context, in *PushNotifyRequest, opts ...grpc.CallOption) (*PushNotifyResponse, error)
+	UpdateNodeProfile(ctx context.Context, in *UpdateNodeProfileRequest, opts ...grpc.CallOption) (*UpdateNodeProfileResponse, error)
 }
 
 type hubServiceClient struct {
@@ -53,16 +41,6 @@ type hubServiceClient struct {
 
 func NewHubServiceClient(cc grpc.ClientConnInterface) HubServiceClient {
 	return &hubServiceClient{cc}
-}
-
-func (c *hubServiceClient) Activate(ctx context.Context, in *ActivateRequest, opts ...grpc.CallOption) (*ActivateResponse, error) {
-	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(ActivateResponse)
-	err := c.cc.Invoke(ctx, HubService_Activate_FullMethodName, in, out, cOpts...)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
 }
 
 func (c *hubServiceClient) Heartbeat(ctx context.Context, in *HeartbeatRequest, opts ...grpc.CallOption) (*HeartbeatResponse, error) {
@@ -95,26 +73,24 @@ func (c *hubServiceClient) PushNotify(ctx context.Context, in *PushNotifyRequest
 	return out, nil
 }
 
+func (c *hubServiceClient) UpdateNodeProfile(ctx context.Context, in *UpdateNodeProfileRequest, opts ...grpc.CallOption) (*UpdateNodeProfileResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpdateNodeProfileResponse)
+	err := c.cc.Invoke(ctx, HubService_UpdateNodeProfile_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // HubServiceServer is the server API for HubService service.
 // All implementations must embed UnimplementedHubServiceServer
 // for forward compatibility.
-//
-// HubService 是 open-im-hub-server 对节点暴露的 gRPC 服务。
-// 所有 RPC（Activate 除外）需在 metadata 中携带节点请求签名：
-//
-//	x-node-public-key  节点以太坊地址
-//	x-node-timestamp   Unix 秒级时间戳（字符串）
-//	x-node-sig         签名 hex，签名内容：keccak256("POST\x00/<path>\x00keccak256(body)\x00<timestamp>")
 type HubServiceServer interface {
-	// Activate 节点注册激活（一次性，用激活码鉴权，无需节点签名）
-	// metadata: x-activation-code
-	Activate(context.Context, *ActivateRequest) (*ActivateResponse, error)
-	// Heartbeat 节点心跳保活，告知 hub 节点在线状态
 	Heartbeat(context.Context, *HeartbeatRequest) (*HeartbeatResponse, error)
-	// SignSession 为用户签发 session_sig，同时验证 user_credential
 	SignSession(context.Context, *SignSessionRequest) (*SignSessionResponse, error)
-	// PushNotify 转发离线推送（APNs/FCM）
 	PushNotify(context.Context, *PushNotifyRequest) (*PushNotifyResponse, error)
+	UpdateNodeProfile(context.Context, *UpdateNodeProfileRequest) (*UpdateNodeProfileResponse, error)
 	mustEmbedUnimplementedHubServiceServer()
 }
 
@@ -125,9 +101,6 @@ type HubServiceServer interface {
 // pointer dereference when methods are called.
 type UnimplementedHubServiceServer struct{}
 
-func (UnimplementedHubServiceServer) Activate(context.Context, *ActivateRequest) (*ActivateResponse, error) {
-	return nil, status.Error(codes.Unimplemented, "method Activate not implemented")
-}
 func (UnimplementedHubServiceServer) Heartbeat(context.Context, *HeartbeatRequest) (*HeartbeatResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method Heartbeat not implemented")
 }
@@ -136,6 +109,9 @@ func (UnimplementedHubServiceServer) SignSession(context.Context, *SignSessionRe
 }
 func (UnimplementedHubServiceServer) PushNotify(context.Context, *PushNotifyRequest) (*PushNotifyResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method PushNotify not implemented")
+}
+func (UnimplementedHubServiceServer) UpdateNodeProfile(context.Context, *UpdateNodeProfileRequest) (*UpdateNodeProfileResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method UpdateNodeProfile not implemented")
 }
 func (UnimplementedHubServiceServer) mustEmbedUnimplementedHubServiceServer() {}
 func (UnimplementedHubServiceServer) testEmbeddedByValue()                    {}
@@ -156,24 +132,6 @@ func RegisterHubServiceServer(s grpc.ServiceRegistrar, srv HubServiceServer) {
 		t.testEmbeddedByValue()
 	}
 	s.RegisterService(&HubService_ServiceDesc, srv)
-}
-
-func _HubService_Activate_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(ActivateRequest)
-	if err := dec(in); err != nil {
-		return nil, err
-	}
-	if interceptor == nil {
-		return srv.(HubServiceServer).Activate(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: HubService_Activate_FullMethodName,
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(HubServiceServer).Activate(ctx, req.(*ActivateRequest))
-	}
-	return interceptor(ctx, in, info, handler)
 }
 
 func _HubService_Heartbeat_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
@@ -230,6 +188,24 @@ func _HubService_PushNotify_Handler(srv interface{}, ctx context.Context, dec fu
 	return interceptor(ctx, in, info, handler)
 }
 
+func _HubService_UpdateNodeProfile_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpdateNodeProfileRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(HubServiceServer).UpdateNodeProfile(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: HubService_UpdateNodeProfile_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(HubServiceServer).UpdateNodeProfile(ctx, req.(*UpdateNodeProfileRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // HubService_ServiceDesc is the grpc.ServiceDesc for HubService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -237,10 +213,6 @@ var HubService_ServiceDesc = grpc.ServiceDesc{
 	ServiceName: "hub.v1.HubService",
 	HandlerType: (*HubServiceServer)(nil),
 	Methods: []grpc.MethodDesc{
-		{
-			MethodName: "Activate",
-			Handler:    _HubService_Activate_Handler,
-		},
 		{
 			MethodName: "Heartbeat",
 			Handler:    _HubService_Heartbeat_Handler,
@@ -252,6 +224,10 @@ var HubService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "PushNotify",
 			Handler:    _HubService_PushNotify_Handler,
+		},
+		{
+			MethodName: "UpdateNodeProfile",
+			Handler:    _HubService_UpdateNodeProfile_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

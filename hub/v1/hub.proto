@@ -4,39 +4,17 @@ package hub.v1;
 
 option go_package = "github.com/langgexyz/open-im-hub-proto/hub/v1;hubv1";
 
-// HubService 是 open-im-hub-server 对节点暴露的 gRPC 服务。
-// 所有 RPC（Activate 除外）需在 metadata 中携带节点请求签名：
-//   x-node-public-key  节点以太坊地址
-//   x-node-timestamp   Unix 秒级时间戳（字符串）
-//   x-node-sig         签名 hex，签名内容：keccak256("POST\x00/<path>\x00keccak256(body)\x00<timestamp>")
 service HubService {
-  // Activate 节点注册激活（一次性，用激活码鉴权，无需节点签名）
-  // metadata: x-activation-code
-  rpc Activate(ActivateRequest) returns (ActivateResponse);
+  // Activate 已删除：节点激活改为 Hub Server 主动调用 Node Server HTTP，不再走 gRPC
 
-  // Heartbeat 节点心跳保活，告知 hub 节点在线状态
   rpc Heartbeat(HeartbeatRequest) returns (HeartbeatResponse);
 
-  // SignSession 为用户签发 session_sig，同时验证 user_credential
   rpc SignSession(SignSessionRequest) returns (SignSessionResponse);
 
-  // PushNotify 转发离线推送（APNs/FCM）
   rpc PushNotify(PushNotifyRequest) returns (PushNotifyResponse);
+
+  rpc UpdateNodeProfile(UpdateNodeProfileRequest) returns (UpdateNodeProfileResponse);
 }
-
-// --- Activate ---
-
-message ActivateRequest {
-  string node_public_key = 1; // 节点 EVM 公钥（以太坊地址）
-  string node_ws_addr    = 2; // 节点 WebSocket 地址，供客户端连接
-}
-
-message ActivateResponse {
-  string app_id               = 1; // hub 分配的节点唯一标识（UUID）
-  string hub_public_key       = 2; // hub-server EVM 公钥，节点存入 config.json
-}
-
-// --- Heartbeat ---
 
 message HeartbeatRequest {
   string node_public_key = 1;
@@ -47,32 +25,34 @@ message HeartbeatResponse {
   bool ok = 1;
 }
 
-// --- SignSession ---
-
 message SignSessionRequest {
-  // user_credential 格式：base64url({\"app_uid\":\"...\",\"exp\":...}) + \".\" + hex(sig)
-  // 由 hub-server 验证签名并提取 app_uid
   string user_credential = 1;
-  int64  expiry          = 2; // session_sig 过期时间（Unix 秒）
+  int64  expiry          = 2;
 }
 
 message SignSessionResponse {
-  // session_sig 格式：0x + hex(sig)
-  // sig = Sign(keccak256(node_public_key \x00 app_uid \x00 expiry), hub_private_key)
   string session_sig = 1;
-  string app_uid     = 2; // 从 user_credential 中提取
+  string app_uid     = 2;
 }
 
-// --- PushNotify ---
-
 message PushNotifyRequest {
-  repeated string app_uids = 1;
-  string          title    = 2;
-  string          body     = 3;
-  // 额外数据，JSON 字符串（避免 protobuf 嵌套 map 复杂性）
+  repeated string app_uids  = 1;
+  string          title     = 2;
+  string          body      = 3;
   string          data_json = 4;
 }
 
 message PushNotifyResponse {
+  bool ok = 1;
+}
+
+message UpdateNodeProfileRequest {
+  string app_id      = 1;
+  string name        = 2;
+  string avatar      = 3;
+  string description = 4;
+}
+
+message UpdateNodeProfileResponse {
   bool ok = 1;
 }
